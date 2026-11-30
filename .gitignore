@@ -4,3 +4,9 @@ vendor/
 services/*/vendor/
 *.log
 books.zip
+
+# Presentation screenshots (drop here before running make_pptx.py)
+slide*.png
+slide*.jpg
+# Generated PPTX binary (regenerate with: python make_pptx.py)
+bookstore_presentation.pptx
