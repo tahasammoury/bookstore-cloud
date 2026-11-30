@@ -1,0 +1,6 @@
+.env
+.local-pids
+vendor/
+services/*/vendor/
+*.log
+books.zip

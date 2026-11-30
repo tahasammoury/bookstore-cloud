@@ -1,0 +1,216 @@
+services:
+
+  # ─── Databases ─────────────────────────────────────────────────────────────
+
+  user-db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+    volumes:
+      - user_db_data:/var/lib/mysql
+      - ./db/01_user_db.sql:/docker-entrypoint-initdb.d/01_user_db.sql:ro
+    networks: [bookstore_net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  catalog-db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: catalog_db
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+    volumes:
+      - catalog_db_data:/var/lib/mysql
+      - ./db/02_catalog_db.sql:/docker-entrypoint-initdb.d/02_catalog_db.sql:ro
+    networks: [bookstore_net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  cart-db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: cart_db
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+    volumes:
+      - cart_db_data:/var/lib/mysql
+      - ./db/03_cart_db.sql:/docker-entrypoint-initdb.d/03_cart_db.sql:ro
+    networks: [bookstore_net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  order-db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: order_db
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+    volumes:
+      - order_db_data:/var/lib/mysql
+      - ./db/04_order_db.sql:/docker-entrypoint-initdb.d/04_order_db.sql:ro
+    networks: [bookstore_net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ─── Application Services ──────────────────────────────────────────────────
+
+  user-service:
+    build: ./services/user-service
+    image: ${DOCKER_USER:-local}/bookstore-user-service:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    environment:
+      DB_HOST: user-db
+      DB_PORT: "3306"
+      DB_NAME: user_db
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      user-db:
+        condition: service_healthy
+    networks: [bookstore_net]
+
+  catalog-service:
+    build: ./services/catalog-service
+    image: ${DOCKER_USER:-local}/bookstore-catalog-service:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    environment:
+      DB_HOST: catalog-db
+      DB_PORT: "3306"
+      DB_NAME: catalog_db
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      JWT_SECRET: ${JWT_SECRET}
+      IMAGES_DIR: /var/www/shared/images
+      BOOKS_DIR: /var/www/shared/books
+    volumes:
+      - ./shared/images:/var/www/shared/images
+      - ./shared/books:/var/www/shared/books
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+    networks: [bookstore_net]
+
+  cart-service:
+    build: ./services/cart-service
+    image: ${DOCKER_USER:-local}/bookstore-cart-service:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    environment:
+      DB_HOST: cart-db
+      DB_PORT: "3306"
+      DB_NAME: cart_db
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      cart-db:
+        condition: service_healthy
+    networks: [bookstore_net]
+
+  order-service:
+    build: ./services/order-service
+    image: ${DOCKER_USER:-local}/bookstore-order-service:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    environment:
+      DB_HOST: order-db
+      DB_PORT: "3306"
+      DB_NAME: order_db
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      JWT_SECRET: ${JWT_SECRET}
+      PAYMENT_MODE: ${PAYMENT_MODE:-mock}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      CATALOG_SERVICE_URL: http://catalog-service
+      CART_SERVICE_URL: http://cart-service
+      NOTIFY_SERVICE_URL: http://notification-service
+    depends_on:
+      order-db:
+        condition: service_healthy
+      catalog-service:
+        condition: service_started
+      cart-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+    networks: [bookstore_net]
+
+  notification-service:
+    build: ./services/notification-service
+    image: ${DOCKER_USER:-local}/bookstore-notification-service:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    environment:
+      MAIL_MODE: ${MAIL_MODE:-log}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@bookstore.local}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Bookstore}
+      ADMIN_NOTIFY_EMAIL: ${ADMIN_NOTIFY_EMAIL:-admin@bookstore.local}
+    networks: [bookstore_net]
+
+  # ─── Web UI ────────────────────────────────────────────────────────────────
+
+  web-ui:
+    build: ./web-ui
+    image: ${DOCKER_USER:-local}/bookstore-web-ui:${IMAGE_TAG:-1.0}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8000}:80"
+    environment:
+      USER_SERVICE_URL: http://user-service
+      CATALOG_SERVICE_URL: http://catalog-service
+      CART_SERVICE_URL: http://cart-service
+      ORDER_SERVICE_URL: http://order-service
+      NOTIFY_SERVICE_URL: http://notification-service
+      JWT_SECRET: ${JWT_SECRET}
+      PAYMENT_MODE: ${PAYMENT_MODE:-mock}
+      BOOKS_DIR: /var/www/shared/books
+    volumes:
+      - ./shared/images:/var/www/html/images:ro
+      - ./shared/books:/var/www/shared/books:ro
+    depends_on:
+      - user-service
+      - catalog-service
+      - cart-service
+      - order-service
+      - notification-service
+    networks: [bookstore_net]
+
+# ─── Networks & Volumes ────────────────────────────────────────────────────
+
+networks:
+  bookstore_net:
+    driver: bridge
+
+volumes:
+  user_db_data:
+  catalog_db_data:
+  cart_db_data:
+  order_db_data:
