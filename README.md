@@ -3,16 +3,22 @@
 ![PHP](https://img.shields.io/badge/PHP-8.2-777BB4?logo=php&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-11-003545?logo=mariadb&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Docker Hub](https://img.shields.io/badge/Docker%20Hub-taha3133-2496ED?logo=docker&logoColor=white)
+![AWS EC2](https://img.shields.io/badge/Deployed%20on-AWS%20EC2-FF9900?logo=amazonec2&logoColor=white)
 ![Auth](https://img.shields.io/badge/Auth-JWT%20HS256-000000?logo=jsonwebtokens&logoColor=white)
 ![Payments](https://img.shields.io/badge/Payments-Stripe%20%2F%20Mock-635BFF?logo=stripe&logoColor=white)
 
-A cloud-ready online bookstore decomposed from a monolithic PHP/MySQL application into **5 independent REST microservices**, **4 isolated MariaDB databases**, and a **server-rendered Web UI**, orchestrated end-to-end with **Docker Compose**.
+A cloud-native online bookstore decomposed from a monolithic PHP/MySQL application into **5 independent REST microservices**, **4 isolated MariaDB databases**, and a **server-rendered Web UI** — containerized with **Docker Compose**, published to **Docker Hub** (`taha3133/bookstore-*:1.0`), verified cross-platform on **Windows & Kali Linux**, and deployed live on **AWS EC2**.
+
+> 📑 **Full Slide Deck:** View or download the complete 22-page presentation in [`docs/Bookstore-Cloud-Presentation.pdf`](docs/Bookstore-Cloud-Presentation.pdf).
+
+![Bookstore Cloud Live Storefront on AWS EC2](docs/images/01-storefront-live.png)
 
 ---
 
 ## Architecture
 
-Each business domain owns its own service container and dedicated database (Database-per-Service pattern). The Web UI communicates with backend services over an internal Docker bridge network (`bookstore_net`), proxying browser AJAX calls server-side to avoid CORS issues.
+Each business domain owns its own service container and dedicated database (**Database-per-Service** pattern). Only `web-ui` publishes an external port (`8000`); all 5 backend services and 4 MariaDB databases communicate privately over the `bookstore_net` bridge network.
 
 ```mermaid
 flowchart TB
@@ -36,14 +42,30 @@ flowchart TB
 
 ### Services Overview
 
-| Component | Port (Local) | Database | Responsibilities |
-| :--- | :---: | :---: | :--- |
-| **web-ui** | `8000` | Session only | Storefront pages, Admin Panel, server-side AJAX proxy (`/api/cart.php`), PDF book downloads |
-| **user-service** | `8001` | `user_db` | User registration & login, admin login, HS256 JWT issuance, admin accounts & stats |
-| **catalog-service** | `8002` | `catalog_db` | Books & categories CRUD, search/filtering, multipart image & PDF uploads, catalog stats |
-| **cart-service** | `8003` | `cart_db` | Shopping cart CRUD and user wishlist management |
-| **order-service** | `8004` | `order_db` | Synchronous checkout orchestration, Stripe or mock payment processing, order history & stats |
-| **notification-service** | `8005` | Stateless | Contact form and order confirmation emails via PHPMailer (`smtp`) or structured logging (`log`) |
+| Component | Port (Local) | Database | Docker Hub Image | Responsibilities |
+| :--- | :---: | :---: | :--- | :--- |
+| **web-ui** | `8000` | Session only | `taha3133/bookstore-web-ui:1.0` | Storefront pages, Admin Panel, server-side AJAX proxy (`/api/cart.php`), PDF book downloads |
+| **user-service** | `8001` | `user_db` | `taha3133/bookstore-user-service:1.0` | User registration & login, admin login, HS256 JWT issuance, admin accounts & stats |
+| **catalog-service** | `8002` | `catalog_db` | `taha3133/bookstore-catalog-service:1.0` | Books & categories CRUD, search/filtering, multipart image & PDF uploads, catalog stats |
+| **cart-service** | `8003` | `cart_db` | `taha3133/bookstore-cart-service:1.0` | Shopping cart CRUD and user wishlist management |
+| **order-service** | `8004` | `order_db` | `taha3133/bookstore-order-service:1.0` | Synchronous checkout orchestration, Stripe or mock payment processing, order history & stats |
+| **notification-service** | `8005` | Stateless | `taha3133/bookstore-notification-service:1.0` | Contact form and order confirmation emails via PHPMailer (`smtp`) or structured logging (`log`) |
+
+---
+
+## Presentation & Deployment Walkthrough
+
+A visual tour of the full migration pipeline from XAMPP monolith to cloud deployment on AWS EC2 (see the full deck in [`docs/Bookstore-Cloud-Presentation.pdf`](docs/Bookstore-Cloud-Presentation.pdf)):
+
+| Stage | Preview |
+| :--- | :---: |
+| **1. Starting Point — Monolith & Admin Panel**<br>Single PHP codebase + 7-table schema on XAMPP | ![Monolith and Admin Login](docs/images/02-monolith-and-admin.png) |
+| **2. Database Decomposition**<br>Split into 4 isolated SQL schemas (`user_db`, `catalog_db`, `cart_db`, `order_db`) | ![Database Split](docs/images/03-database-split.png) |
+| **3. Docker Compose Stack Running**<br>All 10 containers started with MariaDB healthchecks | ![Docker Compose Running](docs/images/04-docker-compose-running.png) |
+| **4. Published Images on Docker Hub**<br>All 6 service images pushed under `taha3133/bookstore-*:1.0` | ![Docker Hub Repositories](docs/images/05-docker-hub-images.png) |
+| **5. Cross-Platform Verification (Kali Linux VM)**<br>Zero-build pull & run directly from Docker Hub | ![Kali Linux VM Deployment](docs/images/06-kali-linux-vm-test.png) |
+| **6. AWS EC2 Deployment (`Ubuntu 24.04` / `t3.small`)**<br>Pulled & launched all 10 containers on AWS EC2 | ![AWS EC2 Deployment Terminal](docs/images/07-aws-ec2-deploy.png) |
+| **7. AWS EC2 Instance Console**<br>Running `t3.small` instance serving port `8000` | ![AWS EC2 Instance Summary](docs/images/08-aws-ec2-console.png) |
 
 ---
 
@@ -67,7 +89,7 @@ flowchart TB
 - **Database-per-service isolation** with automated SQL schema & seed initialization
 - **Healthchecks** on all MariaDB instances and `/health` endpoints across all 5 services
 - **Zero hardcoded secrets** — configuration driven entirely via `.env`
-- **Dual runtime modes** — run containerized with Docker Compose or locally on Windows/XAMPP without Docker
+- **Multi-environment portability** — verified identically on Windows (Docker & XAMPP), Kali Linux VM, and AWS EC2
 
 ---
 
@@ -80,6 +102,9 @@ bookstore-cloud/
 ├── start-local.ps1              # Start all services locally on Windows (XAMPP, no Docker)
 ├── stop-local.ps1               # Stop all local PHP service processes
 ├── PLAN.md                      # Microservices decomposition & architecture notes
+├── docs/
+│   ├── Bookstore-Cloud-Presentation.pdf  # Complete 22-page project presentation
+│   └── images/                  # Deployment & architecture walkthrough screenshots
 ├── db/
 │   ├── 01_user_db.sql           # user_db schema + seed users/admins
 │   ├── 02_catalog_db.sql        # catalog_db schema + seed categories/products
@@ -101,66 +126,59 @@ bookstore-cloud/
 
 ## Getting Started
 
-### Option 1: Docker Compose (Recommended)
+### Option 1: Quick Deploy from Docker Hub (Linux / AWS EC2 / No Build Needed)
 
-**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (with Docker Compose v2).
+**Prerequisites:** Docker Engine + Docker Compose v2 (`docker-compose-v2`).
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/tahasammoury/bookstore-cloud.git
-   cd bookstore-cloud
-   ```
+```bash
+git clone https://github.com/tahasammoury/bookstore-cloud.git
+cd bookstore-cloud
+cp .env.example .env
 
-2. **Create your environment file**
-   ```bash
-   cp .env.example .env
-   ```
-   *(Default values work out of the box with `PAYMENT_MODE=mock` and `MAIL_MODE=log`.)*
+# On Linux/EC2, allow Apache (www-data) to write uploaded book covers & PDFs:
+chmod -R 777 shared/
 
-3. **Build and start the stack**
-   ```bash
-   docker compose up --build
-   ```
-   The first run pulls MariaDB 11, builds the 6 PHP 8.2 images, installs Composer dependencies, and initializes all 4 databases.
+# Pull pre-built images from Docker Hub and start all 10 containers:
+docker compose pull
+docker compose up -d --no-build
+docker compose ps
+```
 
-4. **Open the application**
-   - **Storefront:** http://localhost:8000
-   - **Admin Panel:** http://localhost:8000/admin-panel
-
-5. **Stop the stack**
-   ```bash
-   docker compose down
-   # To also remove persisted database volumes:
-   docker compose down -v
-   ```
+Open **http://localhost:8000** (or `http://<EC2_PUBLIC_IP>:8000` with inbound TCP port `8000` open in the AWS Security Group).
 
 ---
 
-### Option 2: Local Development on Windows (No Docker)
+### Option 2: Build Locally with Docker Compose
+
+**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (with Docker Compose v2).
+
+```bash
+git clone https://github.com/tahasammoury/bookstore-cloud.git
+cd bookstore-cloud
+cp .env.example .env
+docker compose up --build
+```
+
+- **Storefront:** http://localhost:8000
+- **Admin Panel:** http://localhost:8000/admin-panel
+- **Stop:** `docker compose down` (or `docker compose down -v` to also wipe database volumes)
+
+---
+
+### Option 3: Local Development on Windows (XAMPP, No Docker)
 
 **Prerequisites:** [XAMPP](https://www.apachefriends.org/) installed at `C:\xampp` with the **MySQL/MariaDB** service running.
 
-1. **Clone the repository and create `.env`**
-   ```powershell
-   git clone https://github.com/tahasammoury/bookstore-cloud.git
-   cd bookstore-cloud
-   Copy-Item .env.example .env
-   ```
+```powershell
+git clone https://github.com/tahasammoury/bookstore-cloud.git
+cd bookstore-cloud
+Copy-Item .env.example .env
+.\start-local.ps1
+```
 
-2. **Start all services**
-   ```powershell
-   .\start-local.ps1
-   ```
-   This imports all 4 SQL schemas into XAMPP MariaDB and launches PHP built-in servers on ports `8000`–`8005`.
-
-3. **Open the application**
-   - **Storefront:** http://127.0.0.1:8000
-   - **Admin Panel:** http://127.0.0.1:8000/admin-panel
-
-4. **Stop all services**
-   ```powershell
-   .\stop-local.ps1
-   ```
+- **Storefront:** http://127.0.0.1:8000
+- **Admin Panel:** http://127.0.0.1:8000/admin-panel
+- **Stop all services:** `.\stop-local.ps1`
 
 ---
 
@@ -192,7 +210,7 @@ The database seed scripts (`db/01_user_db.sql`) include sample accounts for quic
 | `MAIL_MODE` | `log` | `log` (writes to service logs) or `smtp` |
 | `SMTP_HOST` / `SMTP_PORT` | `smtp.gmail.com` / `587` | SMTP server settings when `MAIL_MODE=smtp` |
 | `SMTP_USER` / `SMTP_PASS` | *(empty)* | SMTP credentials when `MAIL_MODE=smtp` |
-| `DOCKER_USER` / `IMAGE_TAG` | `taha3133` / `1.0` | Docker image namespace and tag |
+| `DOCKER_USER` / `IMAGE_TAG` | `taha3133` / `1.0` | Docker Hub namespace and image tag |
 
 ---
 
